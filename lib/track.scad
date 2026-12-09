@@ -10,8 +10,11 @@
 // profile y -> Z. Both ends of a section are identical (pockets only); the
 // connectors are loose parts. All dimensions in mm.
 //
-// The type file must define: length, connector, fit, rod_d, screw_d, head_d.
+// The type file must define: length, connector, fit, rod_d, screw_d, head_d,
+// and the pattern_* parameters.
 // Everything below can be overridden after the include, or with -D.
+
+include <pattern.scad>
 
 $fn = 48;
 eps = 0.01;
@@ -127,6 +130,32 @@ module diffuser_2d(iw) {
             translate([x1 - leg_t, -leg_len]) square([leg_t + 1, leg_len]);
         }
     }
+}
+
+// The cap's footprint is this wide.
+function cap_w(iw) = iw + 2 * (ledge - fit);
+
+// One section's diffuser in place: `iw` as above, `z` the cap's underside.
+// With a pattern this is the diffuser without the inlay.
+module diffuser_body(iw, z) {
+    difference() {
+        translate([0, 0, z]) sweep(length) diffuser_2d(iw);
+        pattern_inlay(iw, z, cutter = true);
+    }
+}
+
+// The pattern as its own solid, let into the outer face. It fills exactly
+// the space cut from diffuser_body, so the two load as one two-colour object.
+module pattern_inlay(iw, z, cutter = false) {
+    e = cutter ? 1 : 0;
+    w = cap_w(iw) - 2 * pattern_margin;
+    if (pattern != "none")
+        translate([0, 0, z + diff_t - pattern_depth])
+            linear_extrude(pattern_depth + e) intersection() {
+                translate([-e, -w / 2]) square([length + 2 * e, w]);
+                translate([-pattern_offset, 0])
+                    pattern_2d(cap_w(iw), pattern_offset - e, pattern_offset + length + e);
+            }
 }
 
 // ------------------------------------------------------------- connectors

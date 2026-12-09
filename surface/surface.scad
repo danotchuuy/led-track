@@ -4,7 +4,7 @@ include <../lib/track.scad>
 
 /* [Part] */
 // What to render. Single parts come out in print orientation.
-part = "assembly"; // [assembly, track, diffuser, key, mount, section, clash]
+part = "assembly"; // [assembly, track, diffuser, pattern, key, mount, section, clash]
 // Length of this section
 length = 200;
 // How sections join end to end
@@ -21,6 +21,20 @@ depth = 14;
 /* [Body] */
 // Side wall thickness
 wall = 4;
+
+/* [Diffuser pattern] */
+// Pattern let into the diffuser's outer face, as a second part
+pattern = "none"; // [none, stripes, chevron, diamonds, dots, hex, waves]
+// Repeat distance along the run
+pattern_pitch = 16;
+// Roughly how much of the face the pattern covers, 0 to 1
+pattern_fill = 0.4;
+// How deep the pattern goes (diff_t = right through)
+pattern_depth = 0.4;
+// Distance from the start of the run to the start of this section
+pattern_offset = 0;
+// Plain border along each edge
+pattern_margin = 0.6;
 
 /* [Hardware and fit] */
 // Rod diameter (1.75 = a filament offcut)
@@ -59,12 +73,18 @@ module profile() {
 }
 
 module body() { track(length, conn_pos) profile(); }
-module diffuser() { translate([0, 0, yd]) sweep(length) diffuser_2d(inner_w); }
+module diffuser() {
+    diffuser_body(inner_w, yd);
+    color("dimgray") pattern_inlay(inner_w, yd);
+}
+// outer face down
+module flip() { translate([0, 0, H]) rotate([180, 0, 0]) children(); }
 
 if (part == "assembly") assembly(conn_pos) { body(); diffuser(); mount_plate(); }
 if (part == "section") section(conn_pos, -8) { body(); diffuser(); mount_plate(); }
 if (part == "clash") clash(conn_pos) { body(); diffuser(); mount_plate(); }
 if (part == "track") body();
-if (part == "diffuser") translate([0, 0, H]) rotate([180, 0, 0]) diffuser();
+if (part == "diffuser") flip() diffuser_body(inner_w, yd);
+if (part == "pattern") flip() pattern_inlay(inner_w, yd);
 if (part == "key") snap_key();
 if (part == "mount") translate([0, 0, plate_t]) rotate([180, 0, 0]) mount_plate();
