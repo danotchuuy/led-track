@@ -37,6 +37,8 @@ mount blue.
   - `none`: plain ends, held only by the mounts.
 - **Diffuser.** A flat cap with two legs that snap into grooves at the top of
   the channel. Same length as its section.
+- **Pattern** (optional). A pattern let into the diffuser's outer face as a
+  second part, for a second filament. See [Diffuser patterns](#diffuser-patterns).
 - **Mount.** Every profile has an undercut channel along its back. The mount
   screws to the wall first and the track presses onto it. Put one across each
   junction, half under each section, and one at each end of the run. Because
@@ -58,16 +60,19 @@ shell:
 ```sh
 ./build.sh surface                           # out/surface/*.stl at defaults
 ./build.sh corner length=310 connector=rod   # any parameter as name=value
+./build.sh surface pattern=hex run=310,310,180   # a whole run, see below
 ```
 
 `build.sh` uses a local `openscad` if there is one, otherwise Docker
-(`openscad/openscad:dev`, or the image named in `$OPENSCAD_IMAGE`).
+(`openscad/openscad:dev`, or the image named in `$OPENSCAD_IMAGE`). Packing a
+patterned diffuser into a `.3mf` also needs `python3`.
 
 `part` is one of:
 
 | `part` | What you get |
 | --- | --- |
 | `track`, `diffuser`, `key`, `mount` | One part, in print orientation |
+| `pattern` | The pattern inlay on its own, in the same position as `diffuser` |
 | `assembly` | Two sections joined, with connectors and three mounts |
 | `section` | Cross-section through the joint |
 | `clash` | Whatever overlaps in the assembly. Should be empty apart from zero-thickness faces. |
@@ -95,13 +100,70 @@ To fill a space: divide it into sections no longer than your printer's bed,
 and give each its own `length`. Only `track` and `diffuser` depend on
 `length`.
 
+## Diffuser patterns
+
+Set `pattern` to put a pattern in the diffuser's outer face:
+
+| `pattern` | Two sections joined (surface track, defaults) |
+| --- | --- |
+| `stripes` | ![stripes](docs/pattern-stripes.png) |
+| `chevron` | ![chevron](docs/pattern-chevron.png) |
+| `diamonds` | ![diamonds](docs/pattern-diamonds.png) |
+| `dots` | ![dots](docs/pattern-dots.png) |
+| `hex` | ![hex](docs/pattern-hex.png) |
+| `waves` | ![waves](docs/pattern-waves.png) |
+
+The pattern is a separate solid that fills a recess of the same shape in the
+diffuser, so the two print together in two filaments: an opaque pattern on a
+translucent diffuser shows as a silhouette when the strip is lit, or the other
+way round. `build.sh` writes them as `diffuser.3mf`, one object with a
+`diffuser` part and a `pattern` part, and also as `diffuser-body.stl` and
+`diffuser-pattern.stl` for slicers that would rather have those. In the slicer,
+give each part its own filament.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `pattern` | `none` | One of the names above |
+| `pattern_pitch` | 16 | Repeat distance along the run |
+| `pattern_fill` | 0.4 | Roughly how much of the face the pattern covers |
+| `pattern_depth` | 0.4 | Depth from the outer face. The diffuser prints face down, so 0.4 is the first two 0.2 mm layers. Set it to `diff_t` (1.2) to go right through. |
+| `pattern_margin` | 0.6 | Plain border along each edge |
+| `pattern_offset` | 0 | Distance from the start of the run to the start of this section |
+
+**Carrying the pattern across joints.** The pattern is drawn once for the
+whole run and each section takes its own slice of it, starting at
+`pattern_offset`. Give `build.sh` the section lengths in order and it works
+the offsets out:
+
+```sh
+./build.sh surface pattern=hex run=310,310,180
+```
+
+writes `diffuser-1.3mf`, `diffuser-2.3mf`, `diffuser-3.3mf` and a
+`track-<length>.stl` for each different length. Fit the diffusers in that
+order, all the same way round (the start of each is the end at x = 0 in the
+file). If every length is a multiple of `pattern_pitch`, the diffusers are
+identical and the order stops mattering.
+
+A new pattern is one more branch in `pattern_2d()` in `lib/pattern.scad`.
+
+## Examples
+
+Ready-made files, 96 mm long, to look at or to print as a fit test:
+
+| Folder | What |
+| --- | --- |
+| [`examples/surface/`](examples/surface) | Surface track, `hex` diffuser, key, mount |
+| [`examples/corner/`](examples/corner) | Corner track, `chevron` diffuser (`pattern_pitch=24`), key, mount |
+| [`examples/surface-run/`](examples/surface-run) | A two-section run (96 + 64 mm) with `waves` carried across the joint |
+
 ## Printing
 
 | Part | Orientation (as exported) | Notes |
 | --- | --- | --- |
 | Surface track | Back on the bed | The mount channel bridges 15 mm; no supports |
 | Corner track | Lying on one leg | Every face is then at 45° or steeper; no supports |
-| Diffuser | Outer face on the bed | White or natural, 100% infill. `diff_t` sets how much light it passes. |
+| Diffuser | Outer face on the bed | White or natural, 100% infill. `diff_t` sets how much light it passes. With a pattern, the colour change is only in the first layers. |
 | Key | Flat | |
 | Surface mount | Arms on the bed | |
 | Corner mount | Standing on end | So the prongs flex along the layers, not across them |
